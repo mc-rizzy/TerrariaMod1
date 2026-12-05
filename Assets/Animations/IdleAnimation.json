@@ -1,0 +1,52 @@
+{
+  "Frames": [
+    {
+      "durationToNextFrame": 5,
+      "smoothing": "ease",
+      "vectors": {
+        "LowerTorso":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 10 },
+        "UpperTorso":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 11 },
+        "Neck":        { "rotation": 0, "rotatingDirection": "counterclockwise", "positionX": 0, "positionY": 0, "zIndex": 12 },
+        "Head":        { "rotation": 0, "rotatingDirection": "counterclockwise", "positionX": 0, "positionY": 0, "zIndex": 13 },
+        "LeftBreast":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 14 },
+        "RightBreast": { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 14 },
+        "UpperArmL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 20 },
+        "LowerArmL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 21 },
+        "HandL":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 22 },
+        "UpperArmR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 2 },
+        "LowerArmR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 3 },
+        "HandR":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "UpperLegL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 5 },
+        "LowerLegL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "FootL":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "UpperLegR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 5 },
+        "LowerLegR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "FootR":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 }
+      }
+    },
+    {
+      "durationToNextFrame": 5,
+      "smoothing": "ease",
+      "vectors": {
+        "LowerTorso":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 1, "zIndex": 10 },
+        "UpperTorso":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 11 },
+        "Neck":        { "rotation": 0, "rotatingDirection": "counterclockwise", "positionX": 0, "positionY": 0, "zIndex": 12 },
+        "Head":        { "rotation": 0, "rotatingDirection": "counterclockwise", "positionX": 0, "positionY": 0, "zIndex": 13 },
+        "LeftBreast":  { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 14 },
+        "RightBreast": { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 14 },
+        "UpperArmL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 20 },
+        "LowerArmL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 21 },
+        "HandL":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 22 },
+        "UpperArmR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 2 },
+        "LowerArmR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 3 },
+        "HandR":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "UpperLegL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 5 },
+        "LowerLegL":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "FootL":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "UpperLegR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 5 },
+        "LowerLegR":   { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 },
+        "FootR":       { "rotation": 0, "rotatingDirection": "clockwise", "positionX": 0, "positionY": 0, "zIndex": 4 }
+      }
+    }
+  ]
+}

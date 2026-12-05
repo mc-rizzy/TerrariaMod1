@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "WPK+JuDHKuU=",
+  "success": true,
+  "projectFilePath": "/Users/gooooooooooooner/Library/Application Support/Terraria/tModLoader/ModSources/Terrarians/Terrarians.csproj",
+  "expectedPackageFiles": [
+    "/Users/gooooooooooooner/.nuget/packages/microsoft.netcore.app.ref/8.0.22/microsoft.netcore.app.ref.8.0.22.nupkg.sha512",
+    "/Users/gooooooooooooner/.nuget/packages/microsoft.aspnetcore.app.ref/8.0.22/microsoft.aspnetcore.app.ref.8.0.22.nupkg.sha512"
+  ],
+  "logs": []
+}

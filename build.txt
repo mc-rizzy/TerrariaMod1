@@ -1,0 +1,4 @@
+displayName = Terrarians
+author = The Rizziest of them All
+version = 0.1
+includeFiles = Assets/*, Assets/**/*, Assets/Animations/*.json
