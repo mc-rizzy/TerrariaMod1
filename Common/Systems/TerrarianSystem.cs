@@ -1,77 +1,51 @@
 using System.Collections.Generic;
-using Microsoft.Xna.Framework;
+using System.Linq;
 using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terrarians.Content.NPCs;
 
 namespace Terrarians.Common.Systems
 {
-    public class TerrarianSystem : ModSystem
-    {
-        public override void SaveWorldData(TagCompound tag) {
-            // We will create a list of data packages (TagCompounds), one for each NPC found
-            var savedNPCDataList = new List<TagCompound>();
+	/// <summary>
+	/// Saves Terrarians with the world. Loading only queues the data: NPCs can't be spawned reliably
+	/// inside LoadWorldData (the world isn't running yet), so they're spawned on the first world tick.
+	/// </summary>
+	public class TerrarianSystem : ModSystem
+	{
+		List<TagCompound> pending = new();
 
-            for (int i = 0; i < Main.maxNPCs; i++) {
-                NPC npc = Main.npc[i];
-                
-                // Find our custom inventory NPC
-                if (npc.active && npc.ModNPC is Terrarian inventoryNPC) {
-                    TagCompound npcData = new TagCompound();
-                    
-                    // 1. Save the NPC's position
-                    npcData["Position"] = npc.position;
+		public override void ClearWorld() => pending.Clear();
 
-                    // 2. Save the NPC's inventory slots
-                    var savedItemsList = new List<TagCompound>();
-                    for (int slot = 0; slot < inventoryNPC.Inventory.Length; slot++) {
-                        // ItemIO.Save converts a Terraria Item into a saveable TagCompound
-                        TagCompound itemTag = ItemIO.Save(inventoryNPC.Inventory[slot]);
-                        savedItemsList.Add(itemTag);
-                    }
-                    npcData["Inventory"] = savedItemsList;
+		public override void SaveWorldData(TagCompound tag)
+		{
+			var list = new List<TagCompound>();
+			foreach (NPC npc in Main.npc)
+				if (npc.active && npc.ModNPC is Terrarian t) list.Add(t.SaveState());
+			tag["terrarians"] = list;
+		}
 
-                    // Add this NPC's package to our main list
-                    savedNPCDataList.Add(npcData);
-                }
-            }
+		public override void LoadWorldData(TagCompound tag) => pending = tag.GetList<TagCompound>("terrarians").ToList();
 
-            // Save the entire list to the world file
-            if (savedNPCDataList.Count > 0) {
-                tag["MyPersistentNPCs"] = savedNPCDataList;
-            }
-        }
+		public override void PostUpdateWorld()
+		{
+			if (pending.Count == 0 || Main.netMode == NetmodeID.MultiplayerClient) return;
 
-        public override void LoadWorldData(TagCompound tag) {
-            // Check if our custom save data exists in the world file
-            if (tag.ContainsKey("MyPersistentNPCs")) {
-                var savedNPCDataList = tag.GetList<TagCompound>("MyPersistentNPCs");
+			foreach (TagCompound data in pending)
+			{
+				float x = data.GetFloat("x"), y = data.GetFloat("y");
+				int i = NPC.NewNPC(new EntitySource_WorldEvent(), (int)x, (int)y, ModContent.NPCType<Terrarian>());
+				if (i >= Main.maxNPCs) continue;
 
-                foreach (TagCompound npcData in savedNPCDataList) {
-                    // 1. Load the position and spawn a blank NPC there
-                    Vector2 pos = npcData.Get<Vector2>("Position");
-                    int npcIndex = NPC.NewNPC(null, (int)pos.X, (int)pos.Y, ModContent.NPCType<Terrarian>());
-                    
-                    if (npcIndex < Main.maxNPCs) {
-                        NPC spawnedNPC = Main.npc[npcIndex];
-                        spawnedNPC.position = pos;
-
-                        // 2. Load the inventory back into the spawned NPC
-                        if (spawnedNPC.ModNPC is Terrarian inventoryNPC && npcData.ContainsKey("Inventory")) {
-                            var savedItemsList = npcData.GetList<TagCompound>("Inventory");
-
-                            // Loop through the saved items and load them into the array slots
-                            for (int slot = 0; slot < inventoryNPC.Inventory.Length; slot++) {
-                                if (slot < savedItemsList.Count) {
-                                    // ItemIO.Load reconstructs the actual Terraria Item from the tag
-                                    inventoryNPC.Inventory[slot] = ItemIO.Load(savedItemsList[slot]);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+				NPC npc = Main.npc[i];
+				npc.position.X = x;
+				npc.position.Y = y;
+				if (npc.ModNPC is Terrarian t) t.LoadState(data);
+				npc.netUpdate = true;
+			}
+			pending.Clear();
+		}
+	}
 }
