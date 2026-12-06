@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Terrarians")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+20ea8f4da1f0b94b7169f33e247b2b9c10eef583")]
 [assembly: System.Reflection.AssemblyProductAttribute("Terrarians")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Terrarians")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

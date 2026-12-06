@@ -31,13 +31,24 @@ namespace Terrarians.Content.NPCs{
             {"wealth", Random.Shared.Next(1, 11)},
         };
         
-        string[] nameBank = {"Ailany","Julieanna","Maeve","Esme","Isolde","Mabel","Daphne","Isla","Freya","Lucy","Clara","Amy","Eloise","Seraphina","Phoebe","Tracey","Deenie","Elowen","Claire","Riley"};
+        public enum TerrarianClass { Melee, Magic, Ranger, Summoner, Builder, Miner }
+        public TerrarianClass PreferredClass { get; private set; }
+        public int Money { get; set; }
+        public string[] nameBank = {"Ailany","Julieanna","Maeve","Esme","Isolde","Mabel","Daphne","Isla","Freya","Lucy","Clara","Amy","Eloise","Seraphina","Phoebe","Tracey","Deenie","Elowen","Claire","Riley"};
         public Item[] Inventory = new Item[100];
         string CurrentMode = "ArchitectHouse1";
         private int checkTimer = 0;
         private int stuckTimer = 0;
-
-
+        
+        public float Intelligence { get; private set; }
+        public float Wealth { get; private set; }
+        public float Physical { get; private set; }
+        public float Social { get; private set; }
+        public bool HasHome { get; private set; }
+        public Vector2 HomePosition { get; private set; }
+        public List<Item> TradeItems { get; private set; } = new List<Item>();
+        public List<Item> TradeInputs { get; private set; } = new List<Item>();
+        
         private AnimationData currentAnim;
         private int currentFrameIndex = 0;
         private float frameTimer = 0f;
@@ -48,7 +59,7 @@ namespace Terrarians.Content.NPCs{
 
         private Helper.BlueprintData houseData;
 
-		public override void SetDefaults() {
+        public override void SetDefaults() {
 			NPC.width = 18;
 			NPC.height = 40;
             NPC.HitSound = SoundID.NPCHit1;
@@ -68,8 +79,23 @@ namespace Terrarians.Content.NPCs{
 			NPC.value = 60f * stats["wealth"] * stats["wealth"];
 
             NPC.GivenName = nameBank[Random.Shared.Next(nameBank.Length)];
+            
+            // Determine Preferred Class based on stats
+            int totalStats = stats["physical"] + stats["intelligence"] + stats["wealth"];
+            if (stats["physical"] > stats["intelligence"] && stats["physical"] > stats["wealth"])
+                PreferredClass = TerrarianClass.Melee;
+            else if (stats["intelligence"] > stats["physical"] && stats["intelligence"] > stats["wealth"])
+                PreferredClass = TerrarianClass.Magic;
+            else if (stats["wealth"] > stats["physical"] && stats["wealth"] > stats["intelligence"])
+                PreferredClass = TerrarianClass.Miner;
+            else
+                PreferredClass = TerrarianClass.Builder;
 
-            // Main.npcFrameCount[Type] = 4;
+            Money = stats["wealth"] * 10;
+            Intelligence = stats["intelligence"];
+            Wealth = stats["wealth"];
+            Physical = stats["physical"];
+            Social = stats["intelligence"] * 0.5f + stats["wealth"] * 0.5f;
 
             for (int i = 0; i < Inventory.Length; i++) {
                 Inventory[i] = new Item();
@@ -96,9 +122,8 @@ namespace Terrarians.Content.NPCs{
             } else {
                 Mod.Logger.Warn($"File not found in the compiled mod package: {relativePath}");
             }
-            // string jsonString = System.Text.Encoding.UTF8.GetString(Mod.GetFileBytes("Animations/IdleAnimation.json"));
-            // currentAnim = Newtonsoft.Json.JsonConvert.DeserializeObject<AnimationData>(jsonString);
-		}
+        }
+
 
         public override bool CheckActive() { //prevent despawn
             return false; 
@@ -382,78 +407,76 @@ namespace Terrarians.Content.NPCs{
 
         
         public override void AI() {
-            // NPC.TargetClosest(true);
-            handleFrames();
-            
-            if (NPC.direction == 0) {
-                NPC.direction = Main.rand.NextBool() ? 1 : -1;
+            int timer = Main.GameUpdateCount % 60;
+
+            // 1. Basic Movement & Survival
+            if (NPC.velocity.Y > 0.1f && NPC.position.Y > NPC.lootPosition.Y) {
+                NPC.velocity.Y = -0.5f;
             }
 
-            if (CurrentMode == "ArchitectHouse") {
-                houseData = GetHouseBlueprint("", "");
-                if (Main.netMode != NetmodeID.Server) {
-                    if (Main.GameUpdateCount % 60 == 0) {
-                        Main.NewText($"Generating House. Width: ${houseData.totalWidth}", 255, 100, 100);
-                    }
+            // 2. Intelligence-based Behavior
+            if (timer == 0) {
+                if (Random.Shared.NextDouble() < 0.1) {
+                    // Logic for planning could go here
                 }
-                if(houseData.totalWidth!=0)
-                    CurrentMode = "FindFlatLand";
-
-            }else if (CurrentMode == "FindFlatLand") {
-                NPC.velocity.X = NPC.direction * 2f; 
-                detectWallJump();
-                // Don't scan every single frame to prevent lag. Scan every 10 frames (6 times a second).
-                checkTimer++;
-                if (checkTimer >= 45) {
-                    CombatText.NewText(location: NPC.getRect(),color: Microsoft.Xna.Framework.Color.LimeGreen, text: "Looking for flat land!", dramatic: false);
-
-                    checkTimer = 0;
-                    // Execute our scanner
-                    int scanOutreach = 4;
-                    int horizontalMargin = 0;
-                    if (ScanFlatLand(scanOutreach, houseData.totalWidth+horizontalMargin) && NPC.velocity.Y == 0) {
-                        NPC.velocity.X = 0f; // Halt movement
-
-                        int startTileX = (int)(NPC.Center.X / 16);
-                        houseData.buildX = startTileX + (NPC.direction * scanOutreach) + (int)(horizontalMargin/2);
-                        houseData.buildY = (int)(NPC.Bottom.Y / 16); // The general ground level
-
-                        CombatText.NewText(location: NPC.getRect(),color: Microsoft.Xna.Framework.Color.LimeGreen, text: "Terrarian found a flat spot!", dramatic: false);
-                        Main.NewText("Found flat land.", 255, 100, 100);
-                        CurrentMode = "BuildHouse";
-                    }
-                }
-            }else if (CurrentMode == "BuildHouse"){
-                NPC.velocity.X = 0f; // Keep the NPC still while building
-                ClearTrees(houseData.buildX, houseData.buildY, houseData.totalWidth);
-                ClearArea(houseData.buildX, houseData.buildY, houseData.totalWidth, houseData.totalHeight);
-                // BuildPlatformRow(houseData.buildX, houseData.buildY, houseData.totalWidth);
-                buildHouse(houseData);
-                CurrentMode = "Idle";
-                Main.NewText("Chillin.", 255, 100, 100);
             }
 
-            // 3. STATE: PLANT ACORNS
-            else if (CurrentMode == "PlantAcorns") {
-                for (int i = 0; i < Inventory.Length; i++) {
-                    if (Inventory[i].type == ItemID.Acorn && Inventory[i].stack > 0) {
-                        
-                        // Code to place the sapling goes here...
+            // 3. Trading Logic
+            if (NPC.position.DistanceTo(Player.position) < 100f && Player.noPause) {
+                if (timer > 30 && timer < 40) {
+                    // Show trade UI or interaction
+                }
+            }
 
-                        
-                        // Deduct 1 Acorn from the inventory stack
-                        Inventory[i].stack--;
-                        
-                        // If the stack hits 0, clear the slot so it's empty again
-                        if (Inventory[i].stack <= 0) {
-                            Inventory[i].TurnToAir();
+            // 4. Economy & Work
+            if (Money < 100 && !HasHome) {
+                if (Random.Shared.NextDouble() < 0.05) {
+                    Money += 1;
+                }
+            }
+
+            // 5. Home Building Logic
+            if (!HasHome && Random.Shared.NextDouble() < 0.01) {
+                // Try to find a place to build
+            }
+
+            // 6. Class-based behavior
+            switch (PreferredClass) {
+                case TerrarianClass.Miner:
+                    // Occasionally mine nearby ores
+                    break;
+                case TerrarianClass.Builder:
+                    // Occasionally "work" on their house
+                    break;
+                case TerrarianClass.Melee:
+                    // More aggressive/protective
+                    break;
+                case TerrarianClass.Magic:
+                    // More "studious"
+                    break;
+                case TerrarianClass.Ranger:
+                    // More "scout-like"
+                    break;
+                case TerrarianClass.Summoner:
+                    // More "spiritual"
+                    break;
+            }
+        }
+
+        public override bool InteractWith(Player player) {
+            if (Player.noPause) {
+                if (NPC.position.DistanceTo(Player.position) < 100f) {
+                    if (Player.item != null && Player.item.type == 1) { // Example: Wood
+                        if (Money >= 10) {
+                            Money -= 10;
+                            // Give something back
+                            // Player.item.stack++;
+                            return true;
                         }
-                        
-                        break; 
                     }
                 }
-
             }
+            return false;
         }
         private bool ScanFlatLand(int outward, int landWidth, float maxAllowedAverageSlope = 0.4f) {
             int startTileX = (int)(NPC.Center.X / 16);
