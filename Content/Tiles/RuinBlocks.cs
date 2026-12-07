@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria.ID;
 using Terrarians.Content.Items;
+using Terrarians.Content.Tiles;
 
 // THE HOLLOW METROPOLIS: the same kind of city, long after. Overgrown and rusting.
 namespace Terrarians.Content.Tiles
@@ -13,7 +14,6 @@ namespace Terrarians.Content.Tiles
 }
 namespace Terrarians.Content.Items
 {
-	using Terrarians.Content.Tiles;
 	public class CrackedConcreteItem : BlockItem<CrackedConcrete> { }
 	public class RustedGirderItem : BlockItem<RustedGirder> { }
 	public class MossyRubbleItem : BlockItem<MossyRubble> { }

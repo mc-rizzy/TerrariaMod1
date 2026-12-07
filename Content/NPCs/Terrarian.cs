@@ -12,11 +12,12 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terrarians.Common.AI;
 using Terrarians.Common.UI;
+using Terrarians.Content.Items;
 using Terrarians.Helper;
 
 namespace Terrarians.Content.NPCs
 {
-	// Single-player mod: no multiplayer sync code anywhere.
+	// Single-player mod: no multiplayer sync code anywhere. Rendering lives in Terrarian.Draw.cs.
 	public partial class Terrarian : ModNPC
 	{
 		public const int InventorySize = 100;
@@ -28,6 +29,8 @@ namespace Terrarians.Content.NPCs
 		public Guid Id = Guid.NewGuid();
 		public int Physical, Intelligence, Wealth;           // 1..10
 		public float Stewardship;                             // 0 = couldn't care less about nature, 1 = devoted steward
+		public float Courage;                                 // 0 = runs from everything, 1 = fearless. Combat lifestyles are never below 0.55
+		public float Sociability;                             // 0 = deeply introverted, 1 = loves company
 		public float PlayerAffinity;                          // how much this Terrarian likes the player (-1..1)
 		public float Social => Intelligence * 0.5f + Wealth * 0.5f;
 		public Lifestyle Lifestyle;
@@ -39,6 +42,7 @@ namespace Terrarians.Content.NPCs
 		public Point? FarmCenter;
 		public Item[] Inventory;
 		public TerrarianMind Mind;
+		public bool IsTalking;                                // true while the interaction panel is open for this Terrarian
 
 		int frameIndex;
 		float frameTimer;
@@ -52,9 +56,10 @@ namespace Terrarians.Content.NPCs
 			foreach (var kvp in TerrarianRig.Rig)
 				limbTextures[kvp.Key] = ModContent.Request<Texture2D>(kvp.Value.TexturePath);
 			LoadAnimation();
+			RigTuning.Load(Mod);
 		}
 
-		public override void Unload() { idleAnim = null; limbTextures.Clear(); }
+		public override void Unload() { idleAnim = null; limbTextures.Clear(); RigTuning.Unload(); }
 
 		void LoadAnimation()
 		{
@@ -83,7 +88,7 @@ namespace Terrarians.Content.NPCs
 			ApplyStats(heal: true);
 			NPC.GivenName = NameBank[Main.rand.Next(NameBank.Length)];
 			Money = Wealth * 200L;
-			if (Profession == Profession.WoodFarmer || Lifestyle == Lifestyle.Gardener) AddItem(MakeItem(ItemID.Acorn, 5));
+			GiveStarterGear();
 
 			Mind = new TerrarianMind(this);
 		}
@@ -94,6 +99,8 @@ namespace Terrarians.Content.NPCs
 			Intelligence = Main.rand.Next(1, 11);
 			Wealth = Main.rand.Next(1, 11);
 			Stewardship = Main.rand.NextFloat();
+			Courage = Main.rand.NextFloat();
+			Sociability = Main.rand.NextFloat();
 
 			var weights = new (Lifestyle l, int w)[]
 			{
@@ -106,12 +113,31 @@ namespace Terrarians.Content.NPCs
 			int roll = Main.rand.Next(weights.Sum(x => x.w));
 			foreach (var (l, w) in weights) { if ((roll -= w) < 0) { Lifestyle = l; break; } }
 
-			// Only conscientious Terrarians become wood farmers; gardeners almost always do.
+			if (LifestyleInfo.IsCombat(Lifestyle)) Courage = Math.Max(Courage, 0.55f); // fighters aren't cowards
+			if (Lifestyle == Lifestyle.Merchant) Sociability = Math.Max(Sociability, 0.6f);
+
 			Profession = Stewardship >= 0.7f && (Lifestyle == Lifestyle.Gardener || Main.rand.NextBool(3)) ? Profession.WoodFarmer : Profession.None;
 
 			int r = Main.rand.Next(100);
 			if (Lifestyle == Lifestyle.Miner && Main.rand.NextBool()) HouseStyle = HouseStyle.Underground;
 			else HouseStyle = r < (Lifestyle == Lifestyle.Builder ? 85 : 60) ? HouseStyle.Surface : r < 85 ? HouseStyle.Hillside : HouseStyle.Underground;
+		}
+
+		/// <summary>Everyone owns torches (they can't see in the dark). Fighters start with a weapon matching their style.</summary>
+		void GiveStarterGear()
+		{
+			AddItem(MakeItem(ItemID.Torch, 5 + Wealth * 2));
+			if (Lifestyle == Lifestyle.Miner && Main.rand.NextBool(3)) AddItem(MakeItem(ItemID.MiningHelmet, 1));
+			if (Profession == Profession.WoodFarmer || Lifestyle == Lifestyle.Gardener) AddItem(MakeItem(ItemID.Acorn, 5));
+			if (Wealth >= 5 && Main.rand.NextBool()) AddItem(MakeItem(ItemID.CopperAxe, 1)); // tools make chopping faster
+
+			switch (Lifestyle)
+			{
+				case Lifestyle.Melee: AddItem(MakeItem(ItemID.CopperShortsword, 1)); break;
+				case Lifestyle.Ranger: AddItem(MakeItem(ItemID.WoodenBow, 1)); AddItem(MakeItem(ItemID.WoodenArrow, 40)); break;
+				case Lifestyle.Magic:
+				case Lifestyle.Summoner: AddItem(MakeItem(ModContent.ItemType<ApprenticeWand>(), 1)); break;
+			}
 		}
 
 		public void ApplyStats(bool heal)
@@ -138,7 +164,46 @@ namespace Terrarians.Content.NPCs
 			if (frameTimer >= dur) { frameTimer -= dur; frameIndex = (frameIndex + 1) % idleAnim.Frames.Count; }
 		}
 
-		// ---------------- Inventory ----------------
+		// ---------------- Being hit by the player ----------------
+		public override void OnHitByItem(Player player, Item item, NPC.HitInfo hit, int damageDone)
+		{
+			PlayerAffinity = Math.Max(-1f, PlayerAffinity - 0.35f);
+			Mind.OnHitByPlayer(player);
+		}
+
+		// ---------------- Items: tools, weapons, ammo ----------------
+		/// <summary>Best axe power (Item.axe) in the inventory; 0 = bare hands.</summary>
+		public int AxePower
+		{
+			get { int best = 0; foreach (Item it in Inventory) if (!it.IsAir && it.axe > best) best = it.axe; return best; }
+		}
+
+		public Item FindAmmo(int ammoType)
+		{
+			foreach (Item it in Inventory) if (!it.IsAir && it.ammo == ammoType && it.stack > 0) return it;
+			return null;
+		}
+
+		/// <summary>The strongest weapon of this Terrarian's preferred style that they can actually use right now. null = bare hands.</summary>
+		public Item PreferredWeapon()
+		{
+			DamageClass cls = Lifestyle switch
+			{
+				Lifestyle.Ranger => DamageClass.Ranged,
+				Lifestyle.Magic or Lifestyle.Summoner => DamageClass.Magic,
+				_ => DamageClass.Melee,
+			};
+			Item best = null;
+			foreach (Item it in Inventory)
+			{
+				if (it.IsAir || it.damage <= 0 || it.pick > 0 || it.axe > 0 || it.hammer > 0 || it.ammo > 0 || it.consumable) continue;
+				if (!it.CountsAsClass(cls)) continue;
+				if (it.useAmmo > 0 && FindAmmo(it.useAmmo) == null) continue;
+				if (best == null || it.damage > best.damage) best = it;
+			}
+			return best;
+		}
+
 		public int CountItem(int type)
 		{
 			int n = 0;
@@ -211,17 +276,47 @@ namespace Terrarians.Content.NPCs
 			Money = 0;
 		}
 
-		// ---------------- Right-click: opens the interaction panel ----------------
-		public override bool CanChat() => true;
-		public override string GetChat() => $"{NPC.GivenName} looks up. \"Hm? Oh, hello.\"";
-		public override void SetChatButtons(ref string button, ref string button2) => button = "Interact";
+		// ---------------- Interaction ----------------
+		// Opened by TerrarianInteractionPlayer (right-click). Vanilla chat is deliberately off.
+		public override bool CanChat() => false;
 
-		public override void OnChatButtonClicked(bool firstButton, ref string shopName)
+		/// <summary>Terrarians have a say: they can refuse, or run away, depending on how they feel and what they are doing.</summary>
+		public bool WillTalkTo(Player p, out string line)
 		{
-			if (!firstButton) return;
-			Main.npcChatText = "";
-			Main.LocalPlayer.SetTalkNPC(-1);
+			line = "";
+			if (Mind.UnderAttack > 0 || Mind.Goal == TerrarianGoal.Defend || Mind.Goal == TerrarianGoal.Flee)
+			{ line = "Not now - trouble!"; return false; }
+
+			if (PlayerAffinity < -0.4f)
+			{
+				line = "Get away from me!";
+				Mind.Flee(p.Center, 300);
+				return false;
+			}
+
+			float refuse = 0f;
+			if (Sociability < 0.2f) refuse += 0.6f - PlayerAffinity * 0.5f;             // super introverted
+			if (Mind.Goal == TerrarianGoal.BuildHouse && !HasHome) refuse += 0.3f;      // busy sheltering
+			if (Main.rand.NextFloat() < refuse)
+			{
+				line = Sociability < 0.2f ? "I'd rather be alone." : "Can't talk - I've got a house to build.";
+				return false;
+			}
+			return true;
+		}
+
+		public void TryOpenInteraction(Player p)
+		{
+			if (!WillTalkTo(p, out string line)) { Mind.Say(line); return; }
+			PlayerAffinity = Math.Min(1f, PlayerAffinity + 0.01f);
 			ModContent.GetInstance<TerrarianUISystem>().Open(this);
+		}
+
+		public void EndInteraction()
+		{
+			if (!IsTalking) return;
+			ModContent.GetInstance<TerrarianUISystem>().Close();
+			IsTalking = false;
 		}
 
 		// ---------------- World persistence (used by TerrarianSystem) ----------------
@@ -231,17 +326,19 @@ namespace Terrarians.Content.NPCs
 			for (int i = 0; i < Inventory.Length; i++)
 				if (!Inventory[i].IsAir) inv.Add(new TagCompound { ["slot"] = i, ["item"] = ItemIO.Save(Inventory[i]) });
 
-			return new TagCompound
+			var tag = new TagCompound
 			{
 				["id"] = Id.ToString(), ["x"] = NPC.position.X, ["y"] = NPC.position.Y,
 				["phys"] = Physical, ["int"] = Intelligence, ["wealth"] = Wealth, ["steward"] = Stewardship, ["affinity"] = PlayerAffinity,
+				["courage"] = Courage, ["sociable"] = Sociability,
 				["lifestyle"] = (int)Lifestyle, ["profession"] = (int)Profession, ["houseStyle"] = (int)HouseStyle,
 				["name"] = NPC.GivenName ?? "", ["money"] = Money,
 				["hasHome"] = HasHome, ["homeX"] = HomePosition.X, ["homeY"] = HomePosition.Y,
 				["hasFarm"] = FarmCenter.HasValue, ["farmX"] = FarmCenter?.X ?? 0, ["farmY"] = FarmCenter?.Y ?? 0,
-				["regions"] = Mind.Memory.Regions.Save(),
 				["inv"] = inv,
 			};
+			Mind.Save(tag); // regions, half-built house plan, relationships, farm saplings...
+			return tag;
 		}
 
 		public void LoadState(TagCompound tag)
@@ -249,14 +346,15 @@ namespace Terrarians.Content.NPCs
 			if (Guid.TryParse(tag.GetString("id"), out var g)) Id = g;
 			Physical = tag.GetInt("phys"); Intelligence = tag.GetInt("int"); Wealth = tag.GetInt("wealth");
 			Stewardship = tag.GetFloat("steward"); PlayerAffinity = tag.GetFloat("affinity");
+			if (tag.ContainsKey("courage")) { Courage = tag.GetFloat("courage"); Sociability = tag.GetFloat("sociable"); } // older saves keep the rolled values
 			Lifestyle = (Lifestyle)tag.GetInt("lifestyle"); Profession = (Profession)tag.GetInt("profession"); HouseStyle = (HouseStyle)tag.GetInt("houseStyle");
 			NPC.GivenName = tag.GetString("name");
 			Money = tag.GetLong("money");
 			HasHome = tag.GetBool("hasHome");
 			HomePosition = new Vector2(tag.GetFloat("homeX"), tag.GetFloat("homeY"));
 			FarmCenter = tag.GetBool("hasFarm") ? new Point(tag.GetInt("farmX"), tag.GetInt("farmY")) : null;
-			Mind.Memory.Regions.Load(tag.GetIntArray("regions"));
 			ApplyStats(heal: true);
+			Mind.Load(tag);
 
 			for (int i = 0; i < Inventory.Length; i++) Inventory[i] = new Item(); // drop the starter items rolled in SetDefaults
 			foreach (TagCompound entry in tag.GetList<TagCompound>("inv"))

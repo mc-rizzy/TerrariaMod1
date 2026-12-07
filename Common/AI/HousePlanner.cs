@@ -22,6 +22,8 @@ namespace Terrarians.Common.AI
 	{
 		/// <summary>Special BlueprintTile.TileID meaning "mine this tile out".</summary>
 		public const ushort Dig = ushort.MaxValue;
+		/// <summary>Special BlueprintTile.TileID meaning "fell the tree whose trunk base is here" (timed, one tree at a time).</summary>
+		public const ushort ChopTree = ushort.MaxValue - 1;
 		public static readonly HashSet<ushort> Furniture = new() { TileID.Tables, TileID.Beds, TileID.CookingPots, TileID.Toilets, TileID.Furnaces };
 
 		public static bool IsSolid(Tile t) => t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType];
@@ -30,6 +32,10 @@ namespace Terrarians.Common.AI
 			style == HouseStyle.Surface ? PlanSurface(cx, cy) : PlanBurrow(style, cx, cy);
 
 		// ---------------------------------------------------------------- surface house (flat plot)
+		/// <summary>
+		/// Work order: 1) fell trees inside the footprint, 2) flatten: dig columns that stand above the floor, fill columns below it,
+		/// 3) build the blueprint bottom-up. Nothing is cleared instantly and nothing is ever placed floating.
+		/// </summary>
 		static HousePlan PlanSurface(int cx, int cy)
 		{
 			BlueprintData data = HouseBlueprint.GetHouseBlueprint("forest", "wood");
@@ -40,15 +46,21 @@ namespace Terrarians.Common.AI
 				int startX = cx + offset;
 				if (!SurveyPlot(startX, width, cy, out int floorY, out int[] surfaces)) continue;
 
-				HouseBlueprint.ClearArea(startX, floorY, width + 1, 9);
-				var list = new List<BlueprintTile>(data.tileGrid);
-				for (int i = 0; i < width; i++)
-					for (int y = floorY + 1; y < surfaces[i]; y++)
-						list.Add(new BlueprintTile(i, y - floorY, TileID.Dirt)); // foundation under low columns
+				var list = new List<BlueprintTile>();
+				for (int x = startX - 2; x <= startX + width + 2; x++)
+					for (int y = floorY - 14; y <= floorY + 1; y++)
+						if (WorldGen.InWorld(x, y, 10) && TerrarianMind.IsTreeBase(x, y)) list.Add(new BlueprintTile(x - startX, y - floorY, ChopTree));
+
+				for (int i = 0; i < width; i++)                              // too high: dig down to floor level (top first)
+					for (int y = surfaces[i]; y <= floorY; y++) list.Add(new BlueprintTile(i, y - floorY, Dig));
+				for (int i = 0; i < width; i++)                              // too low: fill up to just under the floor (bottom first)
+					for (int y = surfaces[i] - 1; y > floorY; y--) list.Add(new BlueprintTile(i, y - floorY, TileID.Dirt));
+
+				list.AddRange(data.tileGrid.OrderByDescending(t => t.RelativeY).ThenBy(t => t.RelativeX));
 
 				return new HousePlan
 				{
-					Queue = new Queue<BlueprintTile>(list.OrderByDescending(t => t.RelativeY).ThenBy(t => t.RelativeX)),
+					Queue = new Queue<BlueprintTile>(list),
 					X = startX, Y = floorY, Style = HouseStyle.Surface, NeedsWood = true,
 					Home = new Vector2((startX + width / 2f) * 16f, (floorY - 2) * 16f),
 				};
@@ -71,7 +83,7 @@ namespace Terrarians.Common.AI
 				if (i > 0 && Math.Abs(s - surfaces[i - 1]) > 2) return false;
 			}
 			if (max - min > 4) return false;
-			floorY = min - 1;
+			floorY = surfaces.OrderBy(v => v).ElementAt(width / 2) - 1; // median ground: least digging + filling overall
 			return true;
 		}
 

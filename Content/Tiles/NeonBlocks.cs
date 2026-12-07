@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria.ID;
 using Terrarians.Content.Items;
+using Terrarians.Content.Tiles;
 
 // NEON MERIDIAN: the intact futuristic skyline.
 namespace Terrarians.Content.Tiles
@@ -14,7 +15,6 @@ namespace Terrarians.Content.Tiles
 }
 namespace Terrarians.Content.Items
 {
-	using Terrarians.Content.Tiles;
 	public class SkylineConcreteItem : BlockItem<SkylineConcrete> { }
 	public class CarbonSteelItem : BlockItem<CarbonSteel> { }
 	public class SmartGlassItem : BlockItem<SmartGlass> { }

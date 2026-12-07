@@ -10,10 +10,10 @@ using Terrarians.Helper;
 
 namespace Terrarians.Content.NPCs
 {
-	// Rendering for the skeletal rig. Unchanged apart from being split out of Terrarian.cs.
+	// Rendering for the skeletal rig. All pivots/anchors come from RigTuning (editable live with /rigedit).
+	// The root is positioned so the lowest opaque pixel of the rest pose lands on the bottom of the hitbox.
 	public partial class Terrarian
 	{
-		// ---------------- Rendering (your skeletal rig, with fixes) ----------------
 		public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
 		{
 			var frames = idleAnim?.Frames;
@@ -22,6 +22,7 @@ namespace Terrarians.Content.NPCs
 				spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos - new Vector2(9, 20), new Rectangle(0, 0, 18, 40), Color.Red);
 				return false;
 			}
+			if (!RigTuning.IsBuilt) RigTuning.Build(id => limbTextures[id].Value);
 
 			int idx = frameIndex % frames.Count;
 			AnimFrame a = frames[idx];
@@ -29,16 +30,15 @@ namespace Terrarians.Content.NPCs
 			float t = a.durationToNextFrame > 0 ? MathHelper.Clamp(frameTimer / a.durationToNextFrame, 0f, 1f) : 0f;
 			t = TerrarianRig.ApplyEasing(t, a.smoothing ?? "linear");
 
-			// Art faces left. When facing right we mirror: flip sprites, X offsets, rotation sign and pivot X.
-			bool mirror = NPC.direction > 0;
+			bool mirror = NPC.direction > 0;   // art faces left
 			float fx = mirror ? -1f : 1f;
+			Vector2 rootScreen = NPC.Bottom + new Vector2(0f, NPC.gfxOffY) - screenPos - new Vector2(0f, RigTuning.RestFootDrop * NPC.scale);
 
 			var absPos = new Dictionary<LimbID, Vector2>();
 			var absRot = new Dictionary<LimbID, float>();
 			var queue = new List<DrawCommand>();
 
-			// Enum order is parent-before-child, which this loop relies on.
-			foreach (LimbID id in Enum.GetValues(typeof(LimbID)))
+			foreach (LimbID id in Enum.GetValues(typeof(LimbID))) // enum order is parent-before-child
 			{
 				LimbDef def = TerrarianRig.Rig[id];
 				Vector2 off = Vector2.Zero;
@@ -48,11 +48,14 @@ namespace Terrarians.Content.NPCs
 				if (a.vectors != null && b.vectors != null &&
 					a.vectors.TryGetValue(id.ToString(), out var va) && b.vectors.TryGetValue(id.ToString(), out var vb))
 				{
-					off = new Vector2(MathHelper.Lerp(va.positionX, vb.positionX, t), MathHelper.Lerp(va.positionY, vb.positionY, t));
-					float ra = MathHelper.ToRadians(va.rotation) * (va.rotatingDirection == "counterclockwise" ? -1f : 1f);
-					float rb = MathHelper.ToRadians(vb.rotation) * (vb.rotatingDirection == "counterclockwise" ? -1f : 1f);
-					rot = MathHelper.Lerp(ra, rb, t);
 					z = t < 0.5f ? va.zIndex : vb.zIndex;
+					if (!RigTuning.FreezePose) // "rest pose" in the editor: no animation offsets, so pivots can be judged cleanly
+					{
+						off = new Vector2(MathHelper.Lerp(va.positionX, vb.positionX, t), MathHelper.Lerp(va.positionY, vb.positionY, t));
+						float ra = MathHelper.ToRadians(va.rotation) * (va.rotatingDirection == "counterclockwise" ? -1f : 1f);
+						float rb = MathHelper.ToRadians(vb.rotation) * (vb.rotatingDirection == "counterclockwise" ? -1f : 1f);
+						rot = MathHelper.Lerp(ra, rb, t);
+					}
 				}
 				off.X *= fx;
 				rot *= fx;
@@ -60,14 +63,13 @@ namespace Terrarians.Content.NPCs
 
 				if (def.Parent == null)
 				{
-					absPos[id] = NPC.Center - screenPos + off;
+					absPos[id] = rootScreen + off;
 					absRot[id] = rot;
 				}
 				else
 				{
 					LimbID pid = def.Parent.Value;
-					LimbDef pd = TerrarianRig.Rig[pid];
-					Vector2 gap = pd.Pivot2 - pd.Pivot1; // where the child's Pivot1 sits relative to the parent's origin
+					Vector2 gap = RigTuning.Anchor(id) - RigTuning.Pivot1(pid); // child's attach point relative to the parent's origin
 					gap.X *= fx;
 					gap *= NPC.scale;
 					absPos[id] = absPos[pid] + (gap + off).RotatedBy(absRot[pid]);
@@ -85,16 +87,30 @@ namespace Terrarians.Content.NPCs
 			foreach (var c in ordered)
 			{
 				Texture2D tex = limbTextures[c.LimbId].Value;
-				Vector2 p1 = TerrarianRig.Rig[c.LimbId].Pivot1;
-				// XNA flips the texture content but not the origin, so mirror the origin ourselves.
-				Vector2 origin = mirror ? new Vector2(tex.Width - p1.X, p1.Y) : p1;
+				Vector2 p1 = RigTuning.Pivot1(c.LimbId);
+				Vector2 origin = mirror ? new Vector2(tex.Width - p1.X, p1.Y) : p1; // XNA flips content, not the origin
 				spriteBatch.Draw(tex, c.Position, null, drawColor, c.Rotation, origin, NPC.scale, effects, 0f);
+			}
+
+			if (RigTuning.ShowDebug)
+			{
+				Texture2D px = TextureAssets.MagicPixel.Value;
+				foreach (var c in ordered)
+				{
+					int h = (int)c.LimbId * 37 % 256;
+					spriteBatch.Draw(px, c.Position - new Vector2(2, 2), new Rectangle(0, 0, 4, 4), new Color(255 - h, h, 128 + h / 2));
+				}
+				Vector2 tl = NPC.position - screenPos;
+				Color box = Color.Lime * 0.8f;
+				spriteBatch.Draw(px, tl, new Rectangle(0, 0, NPC.width, 1), box);
+				spriteBatch.Draw(px, tl + new Vector2(0, NPC.height - 1), new Rectangle(0, 0, NPC.width, 1), box);
+				spriteBatch.Draw(px, tl, new Rectangle(0, 0, 1, NPC.height), box);
+				spriteBatch.Draw(px, tl + new Vector2(NPC.width - 1, 0), new Rectangle(0, 0, 1, NPC.height), box);
 			}
 
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Main.GameViewMatrix.TransformationMatrix);
 			return false;
 		}
-
 	}
 }

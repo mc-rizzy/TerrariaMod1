@@ -75,7 +75,7 @@ namespace Terrarians.Common.UI
 		{
 			base.Update(gameTime);
 			Player p = Main.LocalPlayer;
-			if (target == null || !target.NPC.active || p.dead || p.Distance(target.NPC.Center) > 16 * 14)
+			if (target == null || !target.IsTalking || !target.NPC.active || p.dead || p.Distance(target.NPC.Center) > 16 * 14)
 			{
 				ModContent.GetInstance<TerrarianUISystem>().Close();
 				return;

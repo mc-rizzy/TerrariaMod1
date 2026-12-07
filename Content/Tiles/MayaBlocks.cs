@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria.ID;
 using Terrarians.Content.Items;
+using Terrarians.Content.Tiles;
 
 // AHAU TERRACES: primitive stepped-pyramid civilisation, far older than anything else out there. Or is it?
 namespace Terrarians.Content.Tiles
@@ -14,7 +15,6 @@ namespace Terrarians.Content.Tiles
 }
 namespace Terrarians.Content.Items
 {
-	using Terrarians.Content.Tiles;
 	public class CarvedLimestoneItem : BlockItem<CarvedLimestone> { }
 	public class MossedLimestoneItem : BlockItem<MossedLimestone> { }
 	public class JadeBlockItem : BlockItem<JadeBlock> { }

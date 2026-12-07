@@ -25,13 +25,14 @@ namespace Terrarians.Common.AI
 
 		public static string Format(long copper)
 		{
-			if (copper <= 0) return "0c";
+			// Coin names instead of c/s/g/p: the game font draws "11c" as "llc", which read like a bug.
+			if (copper <= 0) return "0 Cu";
 			long p = copper / 1_000_000, g = copper / 10_000 % 100, s = copper / 100 % 100, c = copper % 100;
 			string r = "";
-			if (p > 0) r += p + "p ";
-			if (g > 0) r += g + "g ";
-			if (s > 0) r += s + "s ";
-			if (c > 0) r += c + "c";
+			if (p > 0) r += p + " Pt ";
+			if (g > 0) r += g + " Au ";
+			if (s > 0) r += s + " Ag ";
+			if (c > 0) r += c + " Cu";
 			return r.Trim();
 		}
 

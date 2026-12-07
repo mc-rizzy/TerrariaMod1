@@ -27,4 +27,161 @@ Items: {
 		Tooltip: ""
 		DisplayName: Tutorial Sword
 	}
+
+	SunGoldItem: {
+		Tooltip: ""
+		DisplayName: Sun Gold Item
+	}
+
+	SmartGlassItem: {
+		Tooltip: ""
+		DisplayName: Smart Glass Item
+	}
+
+	SkylineConcreteItem: {
+		Tooltip: ""
+		DisplayName: Skyline Concrete Item
+	}
+
+	ShatteredGlassItem: {
+		Tooltip: ""
+		DisplayName: Shattered Glass Item
+	}
+
+	RustedGirderItem: {
+		Tooltip: ""
+		DisplayName: Rusted Girder Item
+	}
+
+	PrismStoneItem: {
+		Tooltip: ""
+		DisplayName: Prism Stone Item
+	}
+
+	PrismBrickItem: {
+		Tooltip: ""
+		DisplayName: Prism Brick Item
+	}
+
+	PlasmaPanelItem: {
+		Tooltip: ""
+		DisplayName: Plasma Panel Item
+	}
+
+	OvergrownAsphaltItem: {
+		Tooltip: ""
+		DisplayName: Overgrown Asphalt Item
+	}
+
+	ObsidianMirrorItem: {
+		Tooltip: ""
+		DisplayName: Obsidian Mirror Item
+	}
+
+	NeonStripItem: {
+		Tooltip: ""
+		DisplayName: Neon Strip Item
+	}
+
+	MossyRubbleItem: {
+		Tooltip: ""
+		DisplayName: Mossy Rubble Item
+	}
+
+	MossedLimestoneItem: {
+		Tooltip: ""
+		DisplayName: Mossed Limestone Item
+	}
+
+	JadeBlockItem: {
+		Tooltip: ""
+		DisplayName: Jade Block Item
+	}
+
+	HexPlatingItem: {
+		Tooltip: ""
+		DisplayName: Hex Plating Item
+	}
+
+	GlyphStoneItem: {
+		Tooltip: ""
+		DisplayName: Glyph Stone Item
+	}
+
+	FarShoresHorn: {
+		Tooltip: ""
+		DisplayName: Far Shores Horn
+	}
+
+	FacetGlassItem: {
+		Tooltip: ""
+		DisplayName: Facet Glass Item
+	}
+
+	DeepGateKey: {
+		Tooltip: ""
+		DisplayName: Deep Gate Key
+	}
+
+	CrystalStoneItem: {
+		Tooltip: ""
+		DisplayName: Crystal Stone Item
+	}
+
+	CrackedConcreteItem: {
+		Tooltip: ""
+		DisplayName: Cracked Concrete Item
+	}
+
+	CarvedLimestoneItem: {
+		Tooltip: ""
+		DisplayName: Carved Limestone Item
+	}
+
+	CarbonSteelItem: {
+		Tooltip: ""
+		DisplayName: Carbon Steel Item
+	}
+
+	AxisPillarItem: {
+		Tooltip: ""
+		DisplayName: Axis Pillar Item
+	}
+
+	AuroraVeinItem: {
+		Tooltip: ""
+		DisplayName: Aurora Vein Item
+	}
+
+	AsphaltItem: {
+		Tooltip: ""
+		DisplayName: Asphalt Item
+	}
+}
+
+Biomes: {
+	PrismDeepBiome: {
+		TownNPCDialogueName: the Prism Deep Biome
+		DisplayName: Prism Deep Biome
+	}
+
+	NeonMeridianBiome: {
+		TownNPCDialogueName: the Neon Meridian Biome
+		DisplayName: Neon Meridian Biome
+	}
+
+	HollowMetropolisBiome: {
+		TownNPCDialogueName: the Hollow Metropolis Biome
+		DisplayName: Hollow Metropolis Biome
+	}
+
+	CrystalGroveBiome: {
+		TownNPCDialogueName: the Crystal Grove Biome
+		DisplayName: Crystal Grove Biome
+	}
+
+	AhauTerracesBiome: {
+		TownNPCDialogueName: the Ahau Terraces Biome
+		DisplayName: Ahau Terraces Biome
+	}
 }

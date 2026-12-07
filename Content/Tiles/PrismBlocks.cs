@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria.ID;
 using Terrarians.Content.Items;
+using Terrarians.Content.Tiles;
 
 // THE PRISM DEEP: symmetrical, crystalline, mathematical.
 namespace Terrarians.Content.Tiles
@@ -14,7 +15,6 @@ namespace Terrarians.Content.Tiles
 }
 namespace Terrarians.Content.Items
 {
-	using Terrarians.Content.Tiles;
 	public class PrismStoneItem : BlockItem<PrismStone> { }
 	public class PrismBrickItem : BlockItem<PrismBrick> { }
 	public class FacetGlassItem : BlockItem<FacetGlass> { }
