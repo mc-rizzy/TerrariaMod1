@@ -1,4 +1,179 @@
 {
-  "_help": "Optional overrides that ship with the mod. Keys are limb names. pivot = the limb's own joint (px on its texture); anchor = where it attaches on its PARENT's texture. Missing limbs use the built-in rig + an auto estimate. Easiest way to fill this in: run /rigedit in game, tune, press 'Copy JSON', paste here.",
-  "_example_UpperArmL": { "pivot": [3, 1], "anchor": [9, 3] }
+  "_help": "Front-view rig measured from Assets/Terrarian1. pivot = limb's own joint; anchor = attach point on the PARENT texture.",
+  "LowerTorso": {
+    "pivot": [
+      9.5,
+      10
+    ]
+  },
+  "UpperTorso": {
+    "pivot": [
+      9.5,
+      14
+    ],
+    "anchor": [
+      9.5,
+      0
+    ]
+  },
+  "Neck": {
+    "pivot": [
+      2,
+      6
+    ],
+    "anchor": [
+      9.5,
+      2
+    ]
+  },
+  "Head": {
+    "pivot": [
+      5,
+      11
+    ],
+    "anchor": [
+      2,
+      3
+    ]
+  },
+  "LeftBreast": {
+    "pivot": [
+      6,
+      3
+    ],
+    "anchor": [
+      9.5,
+      6
+    ]
+  },
+  "RightBreast": {
+    "pivot": [
+      0,
+      3
+    ],
+    "anchor": [
+      9.5,
+      6
+    ]
+  },
+  "UpperArmL": {
+    "pivot": [
+      2,
+      2
+    ],
+    "anchor": [
+      2,
+      5
+    ]
+  },
+  "LowerArmL": {
+    "pivot": [
+      5,
+      2
+    ],
+    "anchor": [
+      2,
+      14
+    ]
+  },
+  "HandL": {
+    "pivot": [
+      2,
+      0
+    ],
+    "anchor": [
+      1.5,
+      13.5
+    ]
+  },
+  "UpperArmR": {
+    "pivot": [
+      3,
+      2
+    ],
+    "anchor": [
+      17,
+      5
+    ]
+  },
+  "LowerArmR": {
+    "pivot": [
+      2,
+      2
+    ],
+    "anchor": [
+      3,
+      14
+    ]
+  },
+  "HandR": {
+    "pivot": [
+      2,
+      0
+    ],
+    "anchor": [
+      5.5,
+      13.5
+    ]
+  },
+  "UpperLegL": {
+    "pivot": [
+      4,
+      3
+    ],
+    "anchor": [
+      4,
+      16
+    ]
+  },
+  "LowerLegL": {
+    "pivot": [
+      4.5,
+      2
+    ],
+    "anchor": [
+      4.5,
+      21
+    ]
+  },
+  "FootL": {
+    "pivot": [
+      3,
+      1
+    ],
+    "anchor": [
+      3,
+      21
+    ]
+  },
+  "UpperLegR": {
+    "pivot": [
+      6,
+      3
+    ],
+    "anchor": [
+      15,
+      16
+    ]
+  },
+  "LowerLegR": {
+    "pivot": [
+      2,
+      2
+    ],
+    "anchor": [
+      5.5,
+      21
+    ]
+  },
+  "FootR": {
+    "pivot": [
+      3,
+      1
+    ],
+    "anchor": [
+      3,
+      21
+    ]
+  }
 }
