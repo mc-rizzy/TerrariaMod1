@@ -1,4 +1,4 @@
 {
   "_help": "Optional overrides that ship with the mod. Keys are limb names. pivot = the limb's own joint (px on its texture); anchor = where it attaches on its PARENT's texture. Missing limbs use the built-in rig + an auto estimate. Easiest way to fill this in: run /rigedit in game, tune, press 'Copy JSON', paste here.",
-  "UpperArmL": { "pivot": [3, 1], "anchor": [9, 3] }
+  "_example_UpperArmL": { "pivot": [3, 1], "anchor": [9, 3] }
 }

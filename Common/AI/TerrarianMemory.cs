@@ -99,7 +99,7 @@ namespace Terrarians.Common.AI
 
 	public class TerrarianMemory
 	{
-		public readonly CappedPointList Trees = new(20), Ores = new(20), Water = new(10), Herbs = new(12), FarmSaplings = new(12);
+		public readonly CappedPointList Trees = new(20), Ores = new(20), Water = new(10), Herbs = new(12), Stones = new(20), FarmSaplings = new(12);
 		public readonly RegionMemory Regions = new();
 		public readonly Dictionary<Guid, float> Affinity = new(); // relationships with other Terrarians, -1..1
 		public HousePlan Plan;

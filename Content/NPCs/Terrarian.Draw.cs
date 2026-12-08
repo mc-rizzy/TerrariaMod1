@@ -23,6 +23,7 @@ namespace Terrarians.Content.NPCs
 				return false;
 			}
 			if (!RigTuning.IsBuilt) RigTuning.Build(id => limbTextures[id].Value);
+			float sc = NPC.scale * RigTuning.Scale; // auto-fitted so the sprite matches the hitbox
 
 			int idx = frameIndex % frames.Count;
 			AnimFrame a = frames[idx];
@@ -32,7 +33,7 @@ namespace Terrarians.Content.NPCs
 
 			bool mirror = NPC.direction > 0;   // art faces left
 			float fx = mirror ? -1f : 1f;
-			Vector2 rootScreen = NPC.Bottom + new Vector2(0f, NPC.gfxOffY) - screenPos - new Vector2(0f, RigTuning.RestFootDrop * NPC.scale);
+			Vector2 rootScreen = NPC.Bottom + new Vector2(0f, NPC.gfxOffY) - screenPos - new Vector2(0f, RigTuning.RestFootDrop * sc);
 
 			var absPos = new Dictionary<LimbID, Vector2>();
 			var absRot = new Dictionary<LimbID, float>();
@@ -59,7 +60,7 @@ namespace Terrarians.Content.NPCs
 				}
 				off.X *= fx;
 				rot *= fx;
-				off *= NPC.scale;
+				off *= sc;
 
 				if (def.Parent == null)
 				{
@@ -71,7 +72,7 @@ namespace Terrarians.Content.NPCs
 					LimbID pid = def.Parent.Value;
 					Vector2 gap = RigTuning.Anchor(id) - RigTuning.Pivot1(pid); // child's attach point relative to the parent's origin
 					gap.X *= fx;
-					gap *= NPC.scale;
+					gap *= sc;
 					absPos[id] = absPos[pid] + (gap + off).RotatedBy(absRot[pid]);
 					absRot[id] = absRot[pid] + rot;
 				}
@@ -89,7 +90,7 @@ namespace Terrarians.Content.NPCs
 				Texture2D tex = limbTextures[c.LimbId].Value;
 				Vector2 p1 = RigTuning.Pivot1(c.LimbId);
 				Vector2 origin = mirror ? new Vector2(tex.Width - p1.X, p1.Y) : p1; // XNA flips content, not the origin
-				spriteBatch.Draw(tex, c.Position, null, drawColor, c.Rotation, origin, NPC.scale, effects, 0f);
+				spriteBatch.Draw(tex, c.Position, null, drawColor, c.Rotation, origin, sc, effects, 0f);
 			}
 
 			if (RigTuning.ShowDebug)

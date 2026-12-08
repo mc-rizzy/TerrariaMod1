@@ -157,6 +157,11 @@ Items: {
 		Tooltip: ""
 		DisplayName: Asphalt Item
 	}
+
+	ApprenticeWand: {
+		DisplayName: Apprentice Wand
+		Tooltip: ""
+	}
 }
 
 Biomes: {
@@ -185,3 +190,5 @@ Biomes: {
 		DisplayName: Ahau Terraces Biome
 	}
 }
+
+Projectiles.TerrarianBolt.DisplayName: Terrarian Bolt

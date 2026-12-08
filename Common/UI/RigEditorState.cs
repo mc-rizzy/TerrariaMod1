@@ -93,7 +93,11 @@ namespace Terrarians.Common.UI
 				catch (Exception e) { status = "Copy failed: " + e.Message; }
 				Rebuild();
 			});
-			UIHelpers.Text(detail, status, 0f, 310f, 0.65f);
+			UIHelpers.Text(detail, $"Sprite scale: {RigTuning.Scale:0.00} ({(RigTuning.ScaleOverride > 0f ? "manual" : "auto-fit")})", 0f, 300f, 0.8f);
+			UIHelpers.Button(detail, "Scale -", 0f, 325f, 100f, () => { RigTuning.ScaleOverride = Math.Max(0.1f, RigTuning.Scale - 0.05f); Rebuild(); }, 28f);
+			UIHelpers.Button(detail, "Scale +", 106f, 325f, 100f, () => { RigTuning.ScaleOverride = RigTuning.Scale + 0.05f; Rebuild(); }, 28f);
+			UIHelpers.Button(detail, "Auto", 212f, 325f, 100f, () => { RigTuning.ScaleOverride = 0f; Rebuild(); }, 28f);
+			UIHelpers.Text(detail, status, 0f, 375f, 0.65f);
 		}
 
 		public override void Update(GameTime gameTime)

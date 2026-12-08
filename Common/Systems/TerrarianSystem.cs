@@ -5,6 +5,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terrarians.Common.AI;
 using Terrarians.Content.NPCs;
 
 namespace Terrarians.Common.Systems
@@ -17,7 +18,7 @@ namespace Terrarians.Common.Systems
 	{
 		List<TagCompound> pending = new();
 
-		public override void ClearWorld() => pending.Clear();
+		public override void ClearWorld() { pending.Clear(); HomeRegistry.Clear(); }
 
 		public override void SaveWorldData(TagCompound tag)
 		{

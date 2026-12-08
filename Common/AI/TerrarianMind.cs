@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
+using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terrarians.Content.NPCs;
 using Terrarians.Helper;
@@ -29,7 +30,8 @@ namespace Terrarians.Common.AI
 		public bool Hunting => Goal == TerrarianGoal.Defend && UnderAttack == 0;
 
 		int goalTimer, actionCooldown, exploreDir = 1, exploreTicks, hobbyTicks, planRetry, planFailures, fishTimer, craftTimer, benchTries, deferStreak;
-		int lastLife = -1, fleeTicks, talkTicks;
+		int lastLife = -1, fleeTicks, talkTicks, turnCooldown, stoneSearchTicks;
+		bool flatNearby;
 		Vector2 fleeFrom;
 		readonly List<(Point spot, uint due)> replants = new();
 
@@ -56,6 +58,7 @@ namespace Terrarians.Common.AI
 			TicksSinceHobby++;
 			TicksSinceCraft++;
 			if (actionCooldown > 0) actionCooldown--;
+			if (turnCooldown > 0) turnCooldown--;
 
 			// being hurt (by anything) -> "under attack" for a few seconds
 			if (lastLife < 0) lastLife = Npc.life;
@@ -69,6 +72,9 @@ namespace Terrarians.Common.AI
 			if (Main.GameUpdateCount % 10 == 0) PickUpNearbyItems();
 			if (Main.GameUpdateCount % 120 == 0) MaybePlaceTorch();
 			if (Main.GameUpdateCount % 3600 == 0) Memory.Regions.Fade();
+			if (!body.HasHome && Main.GameUpdateCount % 300 == 0) flatNearby = HousePlanner.HasFlatPlot((int)(Npc.Center.X / 16f), (int)(Npc.Bottom.Y / 16f), 32);
+			// Notice danger mid-task (goals last ~15 s, so without this a Terrarian would never react to a monster).
+			if (Main.GameUpdateCount % 15 == 0 && Goal != TerrarianGoal.Defend && Goal != TerrarianGoal.Flee && !body.IsTalking && ThreatPresent()) goalTimer = 0;
 			ProcessReplants();
 
 			if (body.IsTalking) { HandleTalking(); return; }
@@ -82,6 +88,7 @@ namespace Terrarians.Common.AI
 			bool done = Goal switch
 			{
 				TerrarianGoal.GatherWood => DoGatherWood(),
+				TerrarianGoal.GatherStone => DoGatherStone(),
 				TerrarianGoal.BuildHouse => DoBuildHouse(),
 				TerrarianGoal.Socialize => DoSocialize(),
 				TerrarianGoal.Hobby => DoHobby(),
@@ -101,6 +108,7 @@ namespace Terrarians.Common.AI
 		{
 			if (planFailures >= 6) return HouseStyle.Underground;               // really can't find anything: dig in
 			if (planFailures >= 3 && body.HouseStyle == HouseStyle.Surface) return HouseStyle.Hillside; // no flat plot: make do
+			if (planFailures < 3 && body.HouseStyle != HouseStyle.Surface && flatNearby && body.PrefersSurface) return HouseStyle.Surface; // flat, roomy land: build a normal house
 			return body.HouseStyle;
 		}
 
@@ -111,13 +119,16 @@ namespace Terrarians.Common.AI
 		void ChooseGoal()
 		{
 			int wood = body.CountItem(ItemID.Wood), acorns = body.CountItem(ItemID.Acorn);
-			float build = 0f, gather = 0f, farm = 0f;
+			float build = 0f, gather = 0f, gatherStone = 0f, farm = 0f;
 
 			if (!body.HasHome)
 			{
-				bool needWood = EffectiveStyle() == HouseStyle.Surface;
-				if (Memory.Plan != null) { if (!Memory.Plan.NeedsWood || wood > 0) build = 1f; else gather = 1f; }
-				else if (!needWood || wood >= BuildWoodThreshold) build = 1f;
+				// Every house (even a burrow, which gets a framed interior) needs building material: wood, or stone for the nicer brick tier.
+				bool brick = body.HouseTier == 1;
+				int mat = brick ? body.CountItem(ItemID.StoneBlock) : wood;
+				if (Memory.Plan != null) { if (mat > 0) build = 1f; else if (brick) gatherStone = 1f; else gather = 1f; }
+				else if (mat >= (brick ? 80 : BuildWoodThreshold)) build = 1f;
+				else if (brick) gatherStone = 0.9f;
 				else gather = 0.9f;
 			}
 
@@ -150,7 +161,7 @@ namespace Terrarians.Common.AI
 
 			var scores = new (TerrarianGoal g, float s)[]
 			{
-				(TerrarianGoal.Flee, flee), (TerrarianGoal.Defend, fight), (TerrarianGoal.BuildHouse, build), (TerrarianGoal.GatherWood, gather),
+				(TerrarianGoal.Flee, flee), (TerrarianGoal.Defend, fight), (TerrarianGoal.BuildHouse, build), (TerrarianGoal.GatherWood, gather), (TerrarianGoal.GatherStone, gatherStone),
 				(TerrarianGoal.Farm, farm), (TerrarianGoal.Craft, craft), (TerrarianGoal.Socialize, social),
 				(TerrarianGoal.Hobby, hobby), (TerrarianGoal.Explore, 0.2f),
 			};
@@ -164,8 +175,7 @@ namespace Terrarians.Common.AI
 		void HandleTalking()
 		{
 			Player pl = Main.LocalPlayer;
-			Npc.direction = pl.Center.X > Npc.Center.X ? 1 : -1;
-			Npc.spriteDirection = Npc.direction;
+			if (Math.Abs(pl.Center.X - Npc.Center.X) > 16f) { Npc.direction = pl.Center.X > Npc.Center.X ? 1 : -1; Npc.spriteDirection = Npc.direction; }
 			Npc.velocity.X = 0f;                 // stands still and listens
 			TicksSinceSocial = 0;
 
@@ -281,6 +291,7 @@ namespace Terrarians.Common.AI
 					if (t.TileType == TileID.Trees) { if (IsTreeBase(x, y) && CanSee(x, y)) { Slot(x, y)[0]++; Memory.Trees.Add(new Point(x, y)); } }
 					else if (TileID.Sets.Ore[t.TileType]) { if (IsExposed(x, y)) { Slot(x, y)[1]++; Memory.Ores.Add(new Point(x, y)); } }
 					else if (t.TileType == TileID.Plants && (x + y) % 5 == 0) Memory.Herbs.Add(new Point(x, y));
+					else if (t.TileType == TileID.Stone && (x + y) % 3 == 0 && IsExposed(x, y)) Memory.Stones.Add(new Point(x, y));
 				}
 			}
 
@@ -316,6 +327,15 @@ namespace Terrarians.Common.AI
 			return best;
 		}
 
+		bool ThreatPresent()
+		{
+			NPC foe = FindHostile(IsHunter ? 25 * 16f : 14 * 16f);
+			if (foe == null) return false;
+			float d = Npc.Distance(foe.Center);
+			bool hurt = Npc.life < Npc.lifeMax * (body.Courage > 0.8f ? 0.15f : 0.3f);
+			return hurt || UnderAttack > 0 || (IsHunter && Npc.life > Npc.lifeMax * 0.5f) || (IsAverse && d < 10 * 16f) || d < 4 * 16f;
+		}
+
 		static Point? Nearest(CappedPointList list, float fromX)
 		{
 			Point? best = null;
@@ -332,22 +352,25 @@ namespace Terrarians.Common.AI
 		void WalkTowards(float targetX, float speed = 1.5f)
 		{
 			float dx = targetX - Npc.Center.X;
-			if (Math.Abs(dx) < 4f) { Npc.velocity.X *= 0.8f; return; }
+			if (Math.Abs(dx) < 8f) { Npc.velocity.X *= 0.6f; return; }  // close enough: settle, don't twitch around the spot
 
 			wantedMove = true;
 			int dir = dx > 0 ? 1 : -1;
-			Npc.direction = dir;
-			Npc.spriteDirection = dir;
-			Npc.velocity.X = MathHelper.Lerp(Npc.velocity.X, dir * speed, 0.15f);
+			if (Math.Abs(dx) > 14f || Npc.direction == 0) { Npc.direction = dir; Npc.spriteDirection = dir; } // hysteresis: no flip-flop while arriving
+			float s = Math.Min(speed, 0.4f + Math.Abs(dx) * 0.04f);                                          // ease in, so we don't overshoot
+			Npc.velocity.X = MathHelper.Lerp(Npc.velocity.X, dir * s, 0.2f);
+
+			// Walk up 1-block steps and slopes exactly like the player does (vanilla only does this for its own fighter AI).
+			Collision.StepUp(ref Npc.position, ref Npc.velocity, Npc.width, Npc.height, ref Npc.stepSpeed, ref Npc.gfxOffY);
 
 			if (Npc.collideX && Npc.velocity.Y == 0f)
 			{
-				// Measure the obstacle ahead and jump exactly high enough (gravity 0.3 => rise = v^2 / 0.6). Walls over 4 tall: don't bother.
+				// Measure the obstacle ahead and jump exactly high enough (gravity 0.3 => rise = v^2 / 0.6). Walls over 4 tall: turn around.
 				int fx = (int)((Npc.Center.X + dir * (Npc.width / 2f + 6f)) / 16f), fy = (int)((Npc.Bottom.Y - 1f) / 16f);
 				int h = 0;
 				while (h < 6 && HousePlanner.IsSolid(Main.tile[fx, fy - h])) h++;
 				if (h >= 1 && h <= 4) Npc.velocity.Y = -(float)Math.Sqrt(0.6 * (h * 16 + 12));
-				else if (h > 4) exploreDir = -exploreDir;
+				else if (h > 4 && turnCooldown == 0) { exploreDir = -exploreDir; turnCooldown = 90; }
 			}
 		}
 
@@ -416,7 +439,7 @@ namespace Terrarians.Common.AI
 					for (int h = 1; h <= 3; h++)
 					{
 						int x = tx + escapeDir * k, y = fy - k - h;
-						if (!WorldGen.InWorld(x, y, 10) || !HousePlanner.IsSolid(Main.tile[x, y])) continue;
+						if (!WorldGen.InWorld(x, y, 10) || !HousePlanner.IsSolid(Main.tile[x, y]) || HousePlanner.NearLiquid(x, y)) continue;
 						WorldGen.KillTile(x, y);
 						actionCooldown = Math.Max(8, 24 - body.Physical * 2);
 						Stop();
@@ -490,8 +513,7 @@ namespace Terrarians.Common.AI
 
 			Stop();
 			int dir = foe.Center.X > Npc.Center.X ? 1 : -1;
-			Npc.direction = dir;
-			Npc.spriteDirection = dir;
+			if (Math.Abs(foe.Center.X - Npc.Center.X) > 10f) { Npc.direction = dir; Npc.spriteDirection = dir; }
 			if (actionCooldown > 0) return false;
 
 			Vector2 aim = (foe.Center - Npc.Center).SafeNormalize(Vector2.UnitX * dir);
@@ -675,6 +697,25 @@ namespace Terrarians.Common.AI
 			return ++hobbyTicks > 600;
 		}
 
+		/// <summary>Collects stone for the nicer brick tier of house. Gives up (and settles for wood) if none is ever found.</summary>
+		bool DoGatherStone()
+		{
+			if (body.CountItem(ItemID.StoneBlock) >= 100) return true;
+
+			Point? stone = breakTarget ?? Nearest(Memory.Stones, Npc.Center.X);
+			if (stone == null)
+			{
+				if (++stoneSearchTicks > 4000) { body.HouseTier = 0; stoneSearchTicks = 0; return true; }
+				return DoExplore();
+			}
+			Point p = stone.Value;
+			if (!Main.tile[p.X, p.Y].HasTile || HousePlanner.NearLiquid(p.X, p.Y)) { Memory.Stones.Remove(p); breakTarget = null; return false; }
+			if (!Approach(p, ReachPx, out bool giveUp)) { if (giveUp) Memory.Stones.Remove(p); return false; }
+			Stop();
+			if (BreakTile(p, 3)) Memory.Stones.Remove(p);
+			return false;
+		}
+
 		// ============================== hobbies (by lifestyle) ==============================
 		bool DoHobby()
 		{
@@ -707,7 +748,7 @@ namespace Terrarians.Common.AI
 			Point? ore = breakTarget ?? Nearest(Memory.Ores, Npc.Center.X);
 			if (ore == null) { GoToRemembered(ResourceKind.Ore); return false; }
 			Point p = ore.Value;
-			if (!Main.tile[p.X, p.Y].HasTile) { Memory.Ores.Remove(p); breakTarget = null; return false; }
+			if (!Main.tile[p.X, p.Y].HasTile || HousePlanner.NearLiquid(p.X, p.Y)) { Memory.Ores.Remove(p); breakTarget = null; return false; } // never open a wall to water
 			if (!Approach(p, ReachPx, out bool giveUp)) { if (giveUp) Memory.Ores.Remove(p); return false; }
 			Stop();
 			if (BreakTile(p, 4)) Memory.Ores.Remove(p);
@@ -809,8 +850,10 @@ namespace Terrarians.Common.AI
 			if (Memory.Plan == null)
 			{
 				if (planRetry > 0) { planRetry--; return DoExplore(); }
-				HousePlan plan = HousePlanner.TryPlan(EffectiveStyle(), (int)(Npc.Center.X / 16f), (int)(Npc.Bottom.Y / 16f));
-				if (plan == null) { planFailures++; planRetry = 200; return DoExplore(); }
+				HousePlan plan = HousePlanner.TryPlan(EffectiveStyle(), (int)(Npc.Center.X / 16f), (int)(Npc.Bottom.Y / 16f), body.HouseTier,
+					area => HomeRegistry.IsFree(body.Id, area));
+				if (plan == null) { planFailures++; planRetry = 200; return DoExplore(); } // no luck here: look elsewhere, then lower standards
+				HomeRegistry.Claim(body.Id, plan.Bounds);                                    // nobody else may build here now
 				Memory.Plan = plan;
 				return false;
 			}
@@ -819,6 +862,7 @@ namespace Terrarians.Common.AI
 			if (p.Queue.Count == 0)
 			{
 				body.SetHome(p.Home);
+				body.HomeBounds = p.Bounds;
 				if (body.Profession == Profession.WoodFarmer && body.FarmCenter == null)
 					body.FarmCenter = new Point((int)(p.Home.X / 16f), (int)(p.Home.Y / 16f));
 				Memory.Plan = null;
@@ -843,8 +887,15 @@ namespace Terrarians.Common.AI
 			if (actionCooldown > 0) return false;
 
 			Tile tile = Main.tile[x, y];
+			if (next.TileID >= HousePlanner.WallBase && next.TileID < HousePlanner.ChopTree) // background wall
+			{
+				p.Queue.Dequeue();
+				if (tile.WallType == 0) { WorldGen.PlaceWall(x, y, next.TileID - HousePlanner.WallBase, true); actionCooldown = 2; }
+				return false;
+			}
 			if (next.TileID == HousePlanner.Dig)
 			{
+				if (HousePlanner.NearLiquid(x, y)) { p.Queue.Dequeue(); return false; } // never open a wall to water
 				if (!tile.HasTile) { p.Queue.Dequeue(); return false; }
 				if (BreakTile(site, 1)) p.Queue.Dequeue();
 				return false;
@@ -885,6 +936,7 @@ namespace Terrarians.Common.AI
 			TileID.WoodBlock or TileID.Platforms => ItemID.Wood,
 			TileID.Stone => ItemID.StoneBlock,
 			TileID.Dirt => ItemID.DirtBlock,
+			TileID.GrayBrick => ItemID.StoneBlock,   // masonry is abstracted: 1 stone block -> 1 brick placed
 			_ => -1,
 		};
 
@@ -942,6 +994,7 @@ namespace Terrarians.Common.AI
 			tag["planStyle"] = (int)plan.Style;
 			tag["planHomeX"] = plan.Home.X; tag["planHomeY"] = plan.Home.Y;
 			tag["planWood"] = plan.NeedsWood;
+			tag["planBounds"] = new List<int> { plan.Bounds.X, plan.Bounds.Y, plan.Bounds.Width, plan.Bounds.Height };
 		}
 
 		public void Load(TagCompound tag)
@@ -970,6 +1023,8 @@ namespace Terrarians.Common.AI
 				Home = new Vector2(tag.GetFloat("planHomeX"), tag.GetFloat("planHomeY")),
 				NeedsWood = tag.GetBool("planWood"),
 			};
+			var bb = tag.GetList<int>("planBounds");
+			if (bb.Count == 4) { Memory.Plan.Bounds = new Rectangle(bb[0], bb[1], bb[2], bb[3]); HomeRegistry.Claim(body.Id, Memory.Plan.Bounds); }
 		}
 	}
 }

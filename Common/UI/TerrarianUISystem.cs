@@ -50,7 +50,7 @@ namespace Terrarians.Common.UI
 				NPC n = Main.npc[i];
 				if (!n.active || n.ModNPC is not Terrarian t) continue;
 				Rectangle r = n.getRect();
-				r.Inflate(8, 8);
+				r.Inflate(10, 12);
 				if (r.Contains(Main.MouseWorld.ToPoint()) && p.Distance(n.Center) < 160f) return t;
 			}
 			return null;

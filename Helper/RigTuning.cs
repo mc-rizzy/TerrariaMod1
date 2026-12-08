@@ -24,6 +24,10 @@ namespace Terrarians.Helper
 	{
 		public static bool ShowDebug, FreezePose;
 		public static float RestFootDrop;
+		/// <summary>Sprite scale. 0 override = auto: shrink/grow the art so the standing body is about as tall as the hitbox (so clicking, doors and reach all line up).</summary>
+		public static float FitScale = 1f, ScaleOverride;
+		public const float TargetHeight = 46f;
+		public static float Scale => ScaleOverride > 0f ? ScaleOverride : FitScale;
 
 		static bool built;
 		static readonly Dictionary<LimbID, Vector2> auto = new(), anchorOv = new(), pivotOv = new();
@@ -49,7 +53,7 @@ namespace Terrarians.Helper
 		// ---------------------------------------------------------------- loading / saving
 		public static void Load(Mod mod)
 		{
-			anchorOv.Clear(); pivotOv.Clear();
+			anchorOv.Clear(); pivotOv.Clear(); ScaleOverride = 0f;
 			const string path = "Assets/Animations/RigAnchors.json";
 			try { if (mod.FileExists(path)) Apply(Encoding.UTF8.GetString(mod.GetFileBytes(path)).TrimStart('\uFEFF')); }
 			catch (Exception ex) { mod.Logger.Error($"Failed to read {path}: {ex.Message}"); }
@@ -62,6 +66,7 @@ namespace Terrarians.Helper
 		{
 			foreach (var prop in JObject.Parse(json).Properties())
 			{
+				if (prop.Name == "_scale") { ScaleOverride = prop.Value.Value<float>(); continue; }
 				if (prop.Name.StartsWith("_") || !Enum.TryParse(prop.Name, out LimbID id)) continue; // "_help" etc. are ignored
 				RigEntry e = prop.Value.ToObject<RigEntry>();
 				if (e?.anchor is { Length: >= 2 }) anchorOv[id] = new Vector2(e.anchor[0], e.anchor[1]);
@@ -72,7 +77,8 @@ namespace Terrarians.Helper
 		/// <summary>Writes EVERY limb's effective values, so the file is a complete, editable description of the rig.</summary>
 		public static string ToJson()
 		{
-			var o = new JObject { ["_help"] = "pivot = limb's own joint (px on its texture). anchor = attach point on the PARENT texture. Edit with /rigedit or by hand." };
+			var o = new JObject { ["_help"] = "pivot = limb's own joint (px on its texture). anchor = attach point on the PARENT texture. _scale = sprite scale (omit for auto-fit). Edit with /rigedit or by hand." };
+			if (ScaleOverride > 0f) o["_scale"] = ScaleOverride;
 			foreach (LimbID id in Enum.GetValues(typeof(LimbID)))
 			{
 				Vector2 p = Pivot1(id);
@@ -118,15 +124,17 @@ namespace Terrarians.Helper
 
 			// Rest pose: how far below the root origin the lowest opaque pixel is (used to stand the feet on the hitbox bottom).
 			var pos = new Dictionary<LimbID, Vector2>();
-			float low = 0f;
+			float low = 0f, top = float.MaxValue;
 			foreach (LimbID id in Enum.GetValues(typeof(LimbID)))
 			{
 				LimbDef def = TerrarianRig.Rig[id];
 				Vector2 p = def.Parent == null ? Vector2.Zero : pos[def.Parent.Value] + (Anchor(id) - Pivot1(def.Parent.Value));
 				pos[id] = p;
 				low = Math.Max(low, p.Y + bounds[id].Bottom - Pivot1(id).Y);
+				top = Math.Min(top, p.Y + bounds[id].Top - Pivot1(id).Y);
 			}
 			RestFootDrop = low;
+			FitScale = MathHelper.Clamp(TargetHeight / Math.Max(1f, low - top), 0.1f, 2f);
 			built = true;
 		}
 

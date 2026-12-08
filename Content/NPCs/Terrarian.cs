@@ -40,6 +40,10 @@ namespace Terrarians.Content.NPCs
 		public bool HasHome;
 		public Vector2 HomePosition;
 		public Point? FarmCenter;
+		public int HouseTier;                                 // 0 = wood, 1 = stone brick (richer, smarter Terrarians)
+		public Rectangle HomeBounds;                          // tiles of the finished home (claimed in HomeRegistry)
+		/// <summary>Most Terrarians build a normal house when there is flat, roomy land; miners often do not.</summary>
+		public bool PrefersSurface => Lifestyle != Lifestyle.Miner && (Id.GetHashCode() & 0x7fffffff) % 100 < 85;
 		public Item[] Inventory;
 		public TerrarianMind Mind;
 		public bool IsTalking;                                // true while the interaction panel is open for this Terrarian
@@ -120,7 +124,8 @@ namespace Terrarians.Content.NPCs
 
 			int r = Main.rand.Next(100);
 			if (Lifestyle == Lifestyle.Miner && Main.rand.NextBool()) HouseStyle = HouseStyle.Underground;
-			else HouseStyle = r < (Lifestyle == Lifestyle.Builder ? 85 : 60) ? HouseStyle.Surface : r < 85 ? HouseStyle.Hillside : HouseStyle.Underground;
+			else HouseStyle = r < (Lifestyle == Lifestyle.Builder ? 90 : 80) ? HouseStyle.Surface : r < 93 ? HouseStyle.Hillside : HouseStyle.Underground;
+			HouseTier = Wealth + Intelligence >= 13 && Main.rand.NextFloat() < 0.6f ? 1 : 0; // the well-off and clever build in brick
 		}
 
 		/// <summary>Everyone owns torches (they can't see in the dark). Fighters start with a weapon matching their style.</summary>
@@ -333,6 +338,7 @@ namespace Terrarians.Content.NPCs
 				["courage"] = Courage, ["sociable"] = Sociability,
 				["lifestyle"] = (int)Lifestyle, ["profession"] = (int)Profession, ["houseStyle"] = (int)HouseStyle,
 				["name"] = NPC.GivenName ?? "", ["money"] = Money,
+				["tier"] = HouseTier, ["hb"] = new List<int> { HomeBounds.X, HomeBounds.Y, HomeBounds.Width, HomeBounds.Height },
 				["hasHome"] = HasHome, ["homeX"] = HomePosition.X, ["homeY"] = HomePosition.Y,
 				["hasFarm"] = FarmCenter.HasValue, ["farmX"] = FarmCenter?.X ?? 0, ["farmY"] = FarmCenter?.Y ?? 0,
 				["inv"] = inv,
@@ -353,6 +359,10 @@ namespace Terrarians.Content.NPCs
 			HasHome = tag.GetBool("hasHome");
 			HomePosition = new Vector2(tag.GetFloat("homeX"), tag.GetFloat("homeY"));
 			FarmCenter = tag.GetBool("hasFarm") ? new Point(tag.GetInt("farmX"), tag.GetInt("farmY")) : null;
+			HouseTier = tag.GetInt("tier");
+			var hb = tag.GetList<int>("hb");
+			if (hb.Count == 4) HomeBounds = new Rectangle(hb[0], hb[1], hb[2], hb[3]);
+			if (HasHome && HomeBounds.Width > 0) HomeRegistry.Claim(Id, HomeBounds); // keep neighbours off my plot after a reload
 			ApplyStats(heal: true);
 			Mind.Load(tag);
 
